@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>乐器行专业账本-终极修复版</title>
+  <style>
+    :root { --primary: #07c160; --danger: #ff4d4f; --bg: #f2f2f7; --card-bg: #ffffff; }
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 15px; background-color: var(--bg); color: #333; }
+    .card { background: var(--card-bg); padding: 16px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 16px; }
+    h2, h3 { margin: 0 0 15px 0; font-size: 18px; color: #1a1a1a; display: flex; align-items: center; }
+    h2::before { content: '▋'; color: var(--primary); margin-right: 8px; }
+    
+    .input-group { display: flex; flex-direction: column; gap: 10px; }
+    .row-group { display: flex; gap: 10px; }
+    .row-group > * { flex: 1; }
+    
+    input, select { -webkit-appearance: none; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box; }
+    button { padding: 12px; background-color: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 16px; }
+    button.secondary { background-color: #8e8e93; }
+    button.danger { background-color: var(--danger); padding: 6px 12px; font-size: 13px; width: auto; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+    .stat-item { background: #f8fbf9; padding: 10px 5px; border-radius: 8px; text-align: center; border: 1px solid #e1f5ea; }
+    .stat-item label { display: block; font-size: 11px; color: #666; margin-bottom: 4px; }
+    .stat-item span { display: block; font-size: 14px; font-weight: bold; color: var(--primary); }
+
+    #list li { background: #fff; margin-bottom: 10px; padding: 12px; border-radius: 10px; display: flex; justify-content: space-between; border-left: 4px solid var(--primary); }
+    .amt-in { color: var(--primary); font-weight: bold; }
+    .amt-out { color: var(--danger); font-weight: bold; }
+    #tableContainer { position: absolute; left: -9999px; background: white; width: 900px; }
+    .no-data { text-align: center; padding: 20px; color: #999; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <div class="card" id="loginCard">
+    <h2>系统登录</h2>
+    <div class="input-group">
+      <input type="text" id="username" placeholder="用户名">
+      <input type="password" id="password" placeholder="密码">
+      <button id="loginBtn">进入账本</button>
+      <button id="logoutBtn" class="secondary" style="display:none">退出</button>
+    </div>
+  </div>
+
+  <div id="mainApp" style="display:none;">
+    <div class="card">
+      <h3>新增账目</h3>
+      <div class="input-group">
+        <div class="row-group">
+          <input type="date" id="inputDate">
+          <input id="money" placeholder="金额" type="number" inputmode="decimal">
+        </div>
+        <div class="row-group">
+          <select id="type">
+            <option value="收入">收入</option>
+            <option value="支出">支出</option>
+          </select>
+          <select id="category">
+            <option value="架子鼓">架子鼓</option>
+            <option value="声乐">声乐</option>
+            <option value="吉他">吉他</option>
+            <option value="钢琴">钢琴</option>
+            <option value="二胡">二胡</option>
+            <option value="笛子">笛子</option>
+          </select>
+        </div>
+        <input id="studentName" placeholder="学生姓名" type="text">
+        <input id="customRemark" placeholder="自定义备注" type="text">
+        <button id="add">保存账目</button>
+      </div>
+    </div>
+
+    <div class="card" style="background: #fffbe6; border: 1px solid #ffe58f;">
+      <h3>🔍 历史搜索</h3>
+      <div class="input-group">
+        <input type="text" id="searchInput" placeholder="搜索姓名/备注/日期/项目">
+        <div class="row-group">
+          <button id="searchBtn" style="background-color: #faad14;">确认搜索</button>
+          <button id="resetBtn" class="secondary">返回全部数据</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>收支统计</h3>
+      <div class="stats-grid">
+        <div class="stat-item"><label>收入</label><span id="totalIncome">0</span></div>
+        <div class="stat-item"><label>支出</label><span id="totalExpense">0</span></div>
+        <div class="stat-item"><label>结余</label><span id="balance">0</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>账目明细</h3>
+      <div class="row-group" style="margin-bottom: 15px;">
+        <button id="saveImgBtn" style="font-size: 13px;">保存为图片</button>
+        <button id="exportBtn" class="secondary" style="font-size: 13px;">全量备份</button>
+      </div>
+      <ul id="list"></ul>
+    </div>
+  </div>
+
+  <div id="tableContainer">
+    <div style="padding:40px;">
+      <h1 style="text-align:center;">乐器行经营报表</h1>
+      <table border="1" style="width:100%; border-collapse:collapse; text-align:center;">
+        <thead style="background:#07c160; color:white;">
+          <tr><th>日期</th><th>项目</th><th>学生姓名</th><th>金额</th><th>备注</th></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/crypto-js@4.1.1/crypto-js.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+  <script>
+    let currentUser = "", currentPassword = "", records = [];
+    let isFiltering = false; // 标记当前是否处于过滤状态
+    let filterKeyword = "";
+
+    const elements = {
+      loginBtn: document.getElementById("loginBtn"),
+      logoutBtn: document.getElementById("logoutBtn"),
+      mainApp: document.getElementById("mainApp"),
+      list: document.getElementById("list"),
+      inputDate: document.getElementById("inputDate"),
+      searchInput: document.getElementById("searchInput")
+    };
+
+    elements.inputDate.value = new Date().toISOString().split('T')[0];
+
+    // 登录
+    elements.loginBtn.onclick = () => {
+      const u = document.getElementById("username").value.trim();
+      const p = document.getElementById("password").value.trim();
+      if (!u || !p) return alert("请输入账号密码");
+      const saved = localStorage.getItem("user_" + u);
+      if (saved) {
+        try {
+          const bytes = CryptoJS.AES.decrypt(saved, p);
+          const decrypted = bytes.toString(CryptoJS.enc.Utf8);
+          records = JSON.parse(decrypted);
+        } catch (e) { return alert("密码错误"); }
+      }
+      currentUser = u; currentPassword = p;
+      elements.loginBtn.style.display = "none";
+      elements.logoutBtn.style.display = "block";
+      elements.mainApp.style.display = "block";
+      document.getElementById("username").style.display = 'none';
+      document.getElementById("password").style.display = 'none';
+      render();
+    };
+
+    elements.logoutBtn.onclick = () => location.reload();
+
+    // 搜索：关键逻辑重写
+    document.getElementById("searchBtn").onclick = () => {
+      const val = elements.searchInput.value.trim().toLowerCase();
+      if (val === "") {
+        isFiltering = false;
+        filterKeyword = "";
+      } else {
+        isFiltering = true;
+        filterKeyword = val;
+      }
+      render();
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      isFiltering = false;
+      filterKeyword = "";
+      elements.searchInput.value = "";
+      render();
+    };
+
+    // 添加
+    document.getElementById("add").onclick = () => {
+      const money = parseFloat(document.getElementById("money").value);
+      if (!money) return alert("请输入金额");
+      records.push({
+        id: Date.now(),
+        date: elements.inputDate.value || "-",
+        money: money,
+        type: document.getElementById("type").value,
+        category: document.getElementById("category").value,
+        studentName: document.getElementById("studentName").value || "未填写",
+        customRemark: document.getElementById("customRemark").value || "-"
+      });
+      save(); 
+      render();
+      document.getElementById("money").value = "";
+      document.getElementById("studentName").value = "";
+      document.getElementById("customRemark").value = "";
+    };
+
+    function save() {
+      const cipher = CryptoJS.AES.encrypt(JSON.stringify(records), currentPassword).toString();
+      localStorage.setItem("user_" + currentUser, cipher);
+    }
+
+    // 渲染函数：彻底修复过滤不显示的问题
+    function render() {
+      elements.list.innerHTML = "";
+      let inTotal = 0, outTotal = 0;
+
+      // 执行过滤
+      let displayData = records;
+      if (isFiltering && filterKeyword !== "") {
+        displayData = records.filter(item => {
+          // 确保字段存在再转换小写，防止报错
+          const name = (item.studentName || "").toLowerCase();
+          const remark = (item.customRemark || "").toLowerCase();
+          const date = (item.date || "").toLowerCase();
+          const cat = (item.category || "").toLowerCase();
+          
+          return name.includes(filterKeyword) || 
+                 remark.includes(filterKeyword) || 
+                 date.includes(filterKeyword) || 
+                 cat.includes(filterKeyword);
+        });
+      }
+
+      // 如果没数据
+      if (displayData.length === 0) {
+        elements.list.innerHTML = `<div class="no-data">${isFiltering ? '没有找到匹配的记录' : '暂无账目，开始记账吧！'}</div>`;
+      } else {
+        displayData.sort((a,b) => new Date(b.date) - new Date(a.date)).forEach(r => {
+          const isIn = r.type === "收入";
+          isIn ? inTotal += r.money : outTotal += r.money;
+
+          const li = document.createElement("li");
+          li.innerHTML = `
+            <div style="flex:1">
+              <strong>${r.studentName} - ${r.category}</strong>
+              <div style="font-size:12px; color:#666;">${r.date} | 备注: ${r.customRemark}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="${isIn ? 'amt-in' : 'amt-out'}">${isIn ? '+' : '-'}${r.money}</div>
+              <button class="danger" style="margin-top:5px" onclick="del(${r.id})">删除</button>
+            </div>
+          `;
+          elements.list.appendChild(li);
+        });
+      }
+
+      document.getElementById("totalIncome").innerText = inTotal.toFixed(1);
+      document.getElementById("totalExpense").innerText = outTotal.toFixed(1);
+      document.getElementById("balance").innerText = (inTotal - outTotal).toFixed(1);
+    }
+
+    window.del = (id) => {
+      if(confirm("确定删除吗？")) { 
+        records = records.filter(r => r.id !== id); 
+        save(); render(); 
+      }
+    };
+
+    document.getElementById("saveImgBtn").onclick = async () => {
+      const tbody = document.getElementById("tableBody");
+      // 导出图片只导出当前看到的数据
+      let displayData = records;
+      if (isFiltering && filterKeyword !== "") {
+        displayData = records.filter(item => {
+          return (item.studentName||"").toLowerCase().includes(filterKeyword) || 
+                 (item.customRemark||"").toLowerCase().includes(filterKeyword) || 
+                 (item.date||"").toLowerCase().includes(filterKeyword);
+        });
+      }
+
+      tbody.innerHTML = displayData.map(r => `
+        <tr><td>${r.date}</td><td>${r.category}</td><td>${r.studentName}</td>
+        <td style="color:${r.type==='收入'?'green':'red'}">${r.money}</td><td>${r.customRemark}</td></tr>
+      `).join("");
+      
+      const container = document.getElementById("tableContainer");
+      container.style.display = "block";
+      const canvas = await html2canvas(container);
+      const link = document.createElement('a');
+      link.download = `报表.png`;
+      link.href = canvas.toDataURL();
+      link.click();
+      container.style.display = "none";
+    };
+
+    document.getElementById("exportBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(records)], {type: "application/json"});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `账本备份.json`;
+      a.click();
+    };
+  </script>
+</body>
+</html>
